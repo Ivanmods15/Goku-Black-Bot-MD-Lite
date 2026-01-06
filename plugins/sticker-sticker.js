@@ -1,55 +1,47 @@
 import { sticker } from '../lib/sticker.js'
-//import uploadFile from '../lib/uploadFile.js'
-//import uploadImage from '../lib/uploadImage.js'
-//import { webp2png } from '../lib/webp2mp4.js'
+import uploadFile from '../lib/uploadFile.js'
+import uploadImage from '../lib/uploadImage.js'
+import { webp2png } from '../lib/webp2mp4.js'
 
-let handler = async (m, { conn, args, usedPrefix, command }) => {
-
+let handler = async (m, { conn, args }) => {
 let stiker = false
+let userId = m.sender
+let packstickers = global.db.data.users[userId] || {}
+let texto1 = packstickers.text1 || global.packsticker
+let texto2 = packstickers.text2 || global.packsticker2
 try {
 let q = m.quoted ? m.quoted : m
 let mime = (q.msg || q).mimetype || q.mediaType || ''
-if (/webp|image|video/g.test(mime)) {
-if (/video/g.test(mime)) if ((q.msg || q).seconds > 8) return m.reply(`*₍ᐢ. ̫.ᐢ₎ ¡El video no puede durar mas de 8 segundos!*`)
-let img = await q.download?.()
+let txt = args.join(' ')
 
-if (!img) return conn.reply(m.chat, `_*ᯓᡣ𐭩 Y la imagen?, recuerda que los videos deben de durar 6 a 8 segundos.𖥔 ݁ ˖*_`, m, rcanal)
+if (/webp|image|video/g.test(mime) && q.download) {
+if (/video/.test(mime) && (q.msg || q).seconds > 16)
+return conn.reply(m.chat, '✧ El video no puede durar más de *15 segundos*', m)
+let buffer = await q.download()
+await m.react('🕓')
 
-let out
-try {
-stiker = await sticker(img, false, global.packsticker, global.author)
-} catch (e) {
-console.error(e)
+let marca = txt ? txt.split(/[\u2022|]/).map(part => part.trim()) : [texto1, texto2]
+stiker = await sticker(buffer, false, marca[0], marca[1])
+} else if (args[0] && isUrl(args[0])) {
+let buffer = await sticker(false, args[0], texto1, texto2)
+stiker = buffer
+} else {
+return conn.reply(m.chat, '💥 Por favor, envía una *imagen* o *video* para hacer un sticker.', m)
+}} catch (e) {
+await conn.reply(m.chat, '⚠︎ Ocurrió un Error: ' + e.message, m)
+await m.react('✖️')
 } finally {
-if (!stiker) {
-if (/webp/g.test(mime)) out = await webp2png(img)
-else if (/image/g.test(mime)) out = await uploadImage(img)
-else if (/video/g.test(mime)) out = await uploadFile(img)
-if (typeof out !== 'string') out = await uploadImage(img)
-stiker = await sticker(false, out, global.packsticker, global.author)
-}}
-} else if (args[0]) {
-if (isUrl(args[0])) stiker = await sticker(false, args[0], global.packsticker, global.author)
+if (stiker) {
+conn.sendFile(m.chat, stiker, 'sticker.webp', '', m)
+await m.react('✅')
+}}}
 
-else return m.reply(`*꒰ᐢ. .ᐢ꒱₊˚⊹ El url es incorrecto*`)
-
-}
-} catch (e) {
-console.error(e)
-if (!stiker) stiker = e
-} finally {
-if (stiker) conn.sendFile(m.chat, stiker, 'sticker.webp', '',m, true, { contextInfo: { 'forwardingScore': 200, 'isForwarded': false, externalAdReply:{ showAdAttribution: false, title: packname, body: `𝐆𝐨𝐤𝐮-𝐁𝐥𝐚𝐜𝐤-𝐁𝐨𝐭-𝐌𝐃-𝐋𝐢𝐭𝐞`, mediaType: 2, sourceUrl: redes, thumbnail: icons}}}, { quoted: m })
-
-else return conn.reply(m.chat, '```ᯓᡣ𐭩 Y la imagen?, recuerda que los videos deben de durar 6 a 8 segundos.𖥔 ݁ ˖```', m, rcanal)
-
-
-}}
-handler.help = ['stiker <img>', 'sticker <url>']
+handler.help = ['sticker']
 handler.tags = ['sticker']
-handler.register = true
-handler.command = ['s', 'sticker', 'stiker']
+handler.command = ['s', 'sticker']
 
 export default handler
 
 const isUrl = (text) => {
-return text.match(new RegExp(/https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_+.~#?&/=]*)(jpe?g|gif|png)/, 'gi'))}
+return text.match(new RegExp(/https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)(jpe?g|gif|png)/, 'gi'))
+}
